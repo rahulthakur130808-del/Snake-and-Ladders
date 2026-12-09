@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snake & Ladder Pro</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Segoe UI',sans-serif;
+}
+
+body{
+background:linear-gradient(-45deg,#0f2027,#203a43,#2c5364,#141e30);
+background-size:400% 400%;
+animation:bg 12s ease infinite;
+min-height:100vh;
+color:white;
+text-align:center;
+overflow-x:hidden;
+padding:20px;
+}
+
+@keyframes bg{
+0%{background-position:0% 50%;}
+50%{background-position:100% 50%;}
+100%{background-position:0% 50%;}
+}
+
+h1{
+margin-bottom:10px;
+text-shadow:0 0 20px cyan;
+}
+
+#status{
+font-size:22px;
+margin:15px;
+font-weight:bold;
+}
+
+.game-options{
+display:flex;
+align-items:center;
+justify-content:center;
+gap:12px;
+flex-wrap:wrap;
+margin:16px auto;
+}
+
+.game-options label{
+font-size:17px;
+font-weight:bold;
+}
+
+#mode{
+padding:10px 14px;
+border:1px solid #00ffff88;
+border-radius:10px;
+background:#10232d;
+color:white;
+font-size:16px;
+}
+
+#scoreboard{
+display:flex;
+justify-content:center;
+gap:12px;
+flex-wrap:wrap;
+margin:0 auto 16px;
+}
+
+.score{
+min-width:120px;
+padding:10px 18px;
+border:1px solid #00ffff66;
+border-radius:14px;
+background:rgba(0,0,0,.25);
+box-shadow:0 0 14px #00ffff22;
+font-weight:bold;
+}
+
+.score span{
+display:block;
+margin-top:3px;
+font-size:24px;
+color:#8fffff;
+}
+
+.board{
+width:90vw;
+max-width:600px;
+aspect-ratio:1;
+margin:auto;
+position:relative;
+display:grid;
+grid-template-columns:repeat(10,1fr);
+border-radius:20px;
+overflow:hidden;
+box-shadow:
+0 0 20px cyan,
+0 0 50px #00ffff55;
+}
+
+#ladder-layer{
+position:absolute;
+inset:0;
+width:100%;
+height:100%;
+z-index:5;
+pointer-events:none;
+overflow:visible;
+filter:drop-shadow(0 5px 6px rgba(0,0,0,.55));
+}
+
+.ladder-rail{
+stroke:#ffd66b;
+stroke-width:9;
+stroke-linecap:round;
+stroke-linejoin:round;
+filter:url(#ladderGlow);
+}
+
+.ladder-rung{
+stroke:#fff1a8;
+stroke-width:6;
+stroke-linecap:round;
+filter:url(#ladderGlow);
+}
+
+.ladder-end{
+fill:#fff4ae;
+stroke:#ffad32;
+stroke-width:4;
+filter:url(#ladderGlow);
+animation:endPulse 1.4s ease-in-out infinite;
+transform-box:fill-box;
+transform-origin:center;
+}
+
+.ladder-flow{
+stroke:#fff;
+stroke-width:3;
+stroke-dasharray:8 15;
+stroke-linecap:round;
+animation:ladderFlow 1.2s linear infinite;
+opacity:.9;
+}
+
+@keyframes ladderFlow{
+to{stroke-dashoffset:-46;}
+}
+
+@keyframes endPulse{
+50%{transform:scale(1.22);opacity:.75;}
+}
+
+.cell{
+border:1px solid rgba(255,255,255,.1);
+display:flex;
+align-items:center;
+justify-content:center;
+font-size:12px;
+font-weight:bold;
+position:relative;
+background:rgba(255,255,255,.05);
+}
+
+.player1{
+width:16px;
+height:16px;
+background:red;
+border-radius:50%;
+box-shadow:0 0 15px red;
+position:absolute;
+bottom:3px;
+z-index:8;
+transition:left .35s ease, bottom .35s ease, transform .25s ease;
+animation:pulse 1s infinite;
+}
+
+.player2{
+width:16px;
+height:16px;
+background:yellow;
+border-radius:50%;
+box-shadow:0 0 15px yellow;
+position:absolute;
+top:3px;
+z-index:8;
+transition:left .35s ease, top .35s ease, transform .25s ease;
+animation:pulse 1s infinite;
+}
+
+@keyframes pulse{
+50%{
+transform:scale(1.4);
+}
+}
+
+#dice{
+font-size:60px;
+margin-top:20px;
+}
+
+.roll{
+animation:spin .8s ease;
+}
+
+@keyframes spin{
+50%{
+transform:rotate(360deg) scale(1.4);
+}
+100%{
+transform:rotate(720deg);
+}
+}
+
+button{
+margin-top:15px;
+padding:12px 25px;
+border:none;
+border-radius:12px;
+cursor:pointer;
+font-size:18px;
+background:linear-gradient(45deg,#ff9800,#ff5722);
+color:white;
+transition:.3s;
+}
+
+button:hover{
+transform:scale(1.08);
+}
+
+button:disabled{
+cursor:not-allowed;
+opacity:.55;
+transform:none;
+}
+
+#restart{
+display:none;
+margin-left:10px;
+}
+
+.particle{
+position:fixed;
+width:4px;
+height:4px;
+border-radius:50%;
+background:white;
+opacity:.2;
+pointer-events:none;
+}
+
+#toast{
+position:fixed;
+left:50%;
+top:24px;
+z-index:30;
+transform:translate(-50%, -30px) scale(.85);
+padding:12px 22px;
+border-radius:999px;
+background:rgba(10,20,30,.92);
+border:2px solid #ffd66b;
+box-shadow:0 8px 30px rgba(0,0,0,.45),0 0 18px rgba(255,214,107,.45);
+font-size:20px;
+font-weight:bold;
+opacity:0;
+pointer-events:none;
+transition:.35s ease;
+}
+
+#toast.show{
+transform:translate(-50%, 0) scale(1);
+opacity:1;
+}
+
+</style>
+</head>
+<body>
+
+<h1>🐍 Snake & Ladder Pro 🪜</h1>
+
+<div id="status">Player 1 Turn 🔴</div>
+
+<div class="game-options">
+<label for="mode">Game mode:</label>
+<select id="mode" onchange="changeMode()">
+<option value="two-player">👥 Two Players</option>
+<option value="ai">🤖 Player vs AI</option>
+</select>
+</div>
+
+<div id="scoreboard" aria-label="Player versus AI score">
+<div class="score">🏆 Wins vs AI <span id="wins">0</span></div>
+<div class="score">😢 Losses vs AI <span id="losses">0</span></div>
+</div>
+
+<div class="board" id="board">
+<svg id="ladder-layer" viewBox="0 0 600 600" preserveAspectRatio="none" aria-hidden="true">
+<defs>
+<filter id="ladderGlow" x="-30%" y="-30%" width="160%" height="160%">
+<feGaussianBlur stdDeviation="4" result="blur"/>
+<feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+</svg>
+</div>
+
+<div id="dice">🎲</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<button id="roll-button" onclick="rollDice()">Roll Dice</button>
+
+<button id="restart" onclick="resetGame()">
+🔄 Play Again
+</button>
+
+<script>
+
+for(let i=0;i<60;i++){
+
+let p=document.createElement("div");
+p.className="particle";
+
+p.style.left=Math.random()*100+"vw";
+p.style.top=Math.random()*100+"vh";
+
+document.body.appendChild(p);
+
+p.animate([
+{transform:"translateY(0px)"},
+{transform:"translateY(-120vh)"}
+],
+{
+duration:8000+Math.random()*12000,
+iterations:Infinity
+});
+
+}
+
+const board=document.getElementById("board");
+
+const snakes={
+29:9,
+38:15,
+47:5,
+53:33,
+62:18,
+86:24,
+92:71,
+99:78
+};
+
+const ladders={
+2:23,
+8:34,
+20:77,
+32:68,
+41:79,
+74:88,
+82:97
+};
+
+function drawLadders(){
+
+const svg=document.getElementById("ladder-layer");
+const defs=svg.querySelector("defs");
+
+svg.querySelectorAll(".ladder-graphic").forEach(e=>e.remove());
+
+const boardRect=board.getBoundingClientRect();
+
+Object.entries(ladders).forEach(([start,end])=>{
+
+const a=document.getElementById("cell-"+start).getBoundingClientRect();
+const b=document.getElementById("cell-"+end).getBoundingClientRect();
+
+const x1=(a.left+a.width/2-boardRect.left)/boardRect.width*600;
+const y1=(a.top+a.height/2-boardRect.top)/boardRect.height*600;
+const x2=(b.left+b.width/2-boardRect.left)/boardRect.width*600;
+const y2=(b.top+b.height/2-boardRect.top)/boardRect.height*600;
+
+const dx=x2-x1;
+const dy=y2-y1;
+const length=Math.sqrt(dx*dx+dy*dy)||1;
+const nx=-dy/length*11;
+const ny=dx/length*11;
+
+const group=document.createElementNS("http://www.w3.org/2000/svg","g");
+group.setAttribute("class","ladder-graphic");
+
+[
+[-1,1],
+[-1,-1]
+].forEach((side)=>{
+const line=document.createElementNS("http://www.w3.org/2000/svg","line");
+line.setAttribute("x1",x1+nx*(side[1]));
+line.setAttribute("y1",y1+ny*(side[1]));
+line.setAttribute("x2",x2+nx*(side[1]));
+line.setAttribute("y2",y2+ny*(side[1]));
+line.setAttribute("class","ladder-rail");
+group.appendChild(line);
+
+const flow=document.createElementNS("http://www.w3.org/2000/svg","line");
+flow.setAttribute("x1",x1+nx*(side[1]));
+flow.setAttribute("y1",y1+ny*(side[1]));
+flow.setAttribute("x2",x2+nx*(side[1]));
+flow.setAttribute("y2",y2+ny*(side[1]));
+flow.setAttribute("class","ladder-flow");
+group.appendChild(flow);
+});
+
+for(let t=.12;t<.95;t+=.11){
+const cx=x1+dx*t;
+const cy=y1+dy*t;
+const rung=document.createElementNS("http://www.w3.org/2000/svg","line");
+rung.setAttribute("x1",cx-nx);
+rung.setAttribute("y1",cy-ny);
+rung.setAttribute("x2",cx+nx);
+rung.setAttribute("y2",cy+ny);
+rung.setAttribute("class","ladder-rung");
+group.appendChild(rung);
+}
+
+[
+[x1,y1],
+[x2,y2]
+].forEach(([cx,cy])=>{
+const end=document.createElementNS("http://www.w3.org/2000/svg","circle");
+end.setAttribute("cx",cx);
+end.setAttribute("cy",cy);
+end.setAttribute("r","11");
+end.setAttribute("class","ladder-end");
+group.appendChild(end);
+});
+
+svg.appendChild(group);
+
+});
+
+}
+
+for(let i=100;i>=1;i--){
+
+const cell=document.createElement("div");
+
+cell.className="cell";
+cell.id="cell-"+i;
+
+if(snakes[i]){
+cell.style.background="#c62828";
+cell.innerHTML=i+" 🐍";
+}
+else if(ladders[i]){
+cell.style.background="#2e7d32";
+cell.innerHTML=i+" 🪜";
+}
+else{
+cell.innerHTML=i;
+}
+
+board.appendChild(cell);
+
+}
+
+requestAnimationFrame(drawLadders);
+window.addEventListener("resize",drawLadders);
+
+let p1=1;
+let p2=1;
+let player=1;
+let gameOver=false;
+let isRolling=false;
+let gameMode=document.getElementById("mode").value;
+let wins=readScore("snakeLadderWins");
+let losses=readScore("snakeLadderLosses");
+
+function readScore(key){
+const score=Number(localStorage.getItem(key));
+return Number.isInteger(score)&&score>=0?score:0;
+}
+
+function updateScoreboard(){
+document.getElementById("wins").textContent=wins;
+document.getElementById("losses").textContent=losses;
+}
+
+function turnLabel(){
+if(player===2&&gameMode==="ai"){
+return "🤖 AI Turn 🟡";
+}
+return player===1?"Player 1 Turn 🔴":"Player 2 Turn 🟡";
+}
+
+updateScoreboard();
+
+function drawPlayers(){
+
+document
+.querySelectorAll(".player1,.player2")
+.forEach(e=>e.remove());
+
+const t1=document.createElement("div");
+t1.className="player1";
+document.getElementById("cell-"+p1).appendChild(t1);
+
+const t2=document.createElement("div");
+t2.className="player2";
+document.getElementById("cell-"+p2).appendChild(t2);
+
+}
+
+drawPlayers();
+
+function rollDice(isAI=false){
+
+if(gameOver||isRolling||(isAI&&(gameMode!=="ai"||player!==2))||(!isAI&&gameMode==="ai"&&player!==1)){
+return;
+}
+
+const diceEl=document.getElementById("dice");
+const rollButton=document.getElementById("roll-button");
+const modeSelect=document.getElementById("mode");
+
+isRolling=true;
+diceEl.classList.add("roll");
+rollButton.disabled=true;
+modeSelect.disabled=true;
+if(isAI){
+document.getElementById("status").innerHTML="🤖 AI is thinking...";
+}
+
+const dice=Math.floor(Math.random()*6)+1;
+
+let count=0;
+
+const rolling=setInterval(()=>{
+
+diceEl.innerHTML="🎲 "+(Math.floor(Math.random()*6)+1);
+
+count++;
+
+if(count>12){
+
+clearInterval(rolling);
+
+diceEl.classList.remove("roll");
+
+diceEl.innerHTML="🎲 "+dice;
+
+playTurn(dice).finally(()=>{
+isRolling=false;
+if(!gameOver&&gameMode==="ai"&&player===2){
+document.getElementById("status").innerHTML="🤖 AI is thinking...";
+setTimeout(()=>rollDice(true),700);
+}
+else{
+rollButton.disabled=gameOver;
+modeSelect.disabled=false;
+}
+});
+
+}
+
+},100);
+
+}
+
+function showToast(message){
+const toast=document.getElementById("toast");
+toast.innerHTML=message;
+toast.classList.add("show");
+clearTimeout(showToast.timer);
+showToast.timer=setTimeout(()=>toast.classList.remove("show"),1700);
+}
+
+const wait=(ms)=>new Promise(resolve=>setTimeout(resolve,ms));
+
+async function movePlayer(current,target){
+while((current===1?p1:p2)!==target){
+if(current===1){
+p1+=p1<target?1:-1;
+}
+else{
+p2+=p2<target?1:-1;
+}
+drawPlayers();
+await wait(180);
+}
+}
+
+async function playTurn(dice){
+
+if(player===1){
+const target=p1+dice<=100?p1+dice:p1;
+await movePlayer(1,target);
+
+if(snakes[p1]){
+showToast("🐍 Snake Bite!");
+await wait(500);
+p1=snakes[p1];
+drawPlayers();
+await wait(350);
+}
+
+if(ladders[p1]){
+showToast("🪜 Ladder! Climb Up!");
+await climbPlayer(1,p1,ladders[p1]);
+}
+
+if(p1===100){
+drawPlayers();
+win("PLAYER 1");
+return;
+}
+
+player=2;
+}
+else{
+const target=p2+dice<=100?p2+dice:p2;
+await movePlayer(2,target);
+
+if(snakes[p2]){
+showToast("🐍 Snake Bite!");
+await wait(500);
+p2=snakes[p2];
+drawPlayers();
+await wait(350);
+}
+
+if(ladders[p2]){
+showToast("🪜 Ladder! Climb Up!");
+await climbPlayer(2,p2,ladders[p2]);
+}
+
+if(p2===100){
+drawPlayers();
+win("PLAYER 2");
+return;
+}
+
+player=1;
+}
+
+drawPlayers();
+
+document.getElementById("status").innerHTML=turnLabel();
+
+}
+
+async function climbPlayer(playerNumber,start,end){
+const steps=Math.max(1,Math.abs(end-start));
+for(let i=1;i<=steps;i++){
+if(playerNumber===1){
+p1=start<end?start+i:start-i;
+}
+else{
+p2=start<end?start+i:start-i;
+}
+drawPlayers();
+await wait(20);
+}
+}
+
+function win(name){
+
+gameOver=true;
+if(gameMode==="ai"){
+if(name==="PLAYER 1"){
+wins++;
+localStorage.setItem("snakeLadderWins",wins);
+}
+else{
+losses++;
+localStorage.setItem("snakeLadderLosses",losses);
+}
+updateScoreboard();
+}
+
+celebrate();
+
+document.getElementById("status").innerHTML=
+"🏆 "+(gameMode==="ai"&&name==="PLAYER 2"?"AI":name)+" WINS!";
+
+document.getElementById("restart").style.display=
+"inline-block";
+
+}
+
+function changeMode(){
+gameMode=document.getElementById("mode").value;
+resetGame();
+}
+
+function resetGame(){
+p1=1;
+p2=1;
+player=1;
+gameOver=false;
+isRolling=false;
+drawPlayers();
+document.getElementById("status").innerHTML=turnLabel();
+document.getElementById("dice").innerHTML="🎲";
+document.getElementById("dice").classList.remove("roll");
+document.getElementById("restart").style.display="none";
+document.getElementById("roll-button").disabled=false;
+document.getElementById("mode").disabled=false;
+updateScoreboard();
+}
+
+function celebrate(){
+
+for(let i=0;i<200;i++){
+
+const c=document.createElement("div");
+
+c.style.position="fixed";
+c.style.width="10px";
+c.style.height="10px";
+c.style.borderRadius="50%";
+
+c.style.background=
+`hsl(${Math.random()*360},100%,50%)`;
+
+c.style.left=Math.random()*100+"vw";
+c.style.top="-10px";
+
+document.body.appendChild(c);
+
+c.animate([
+{transform:"translateY(0) rotate(0deg)"},
+{transform:"translateY(120vh) rotate(720deg)"}
+],
+{
+duration:3000,
+iterations:1
+});
+}
+
+}
+
+</script>
+
+</body>
+</html>
